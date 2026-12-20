@@ -20,6 +20,7 @@ const isStandalone = () => window.matchMedia('(display-mode: standalone)').match
 function route() {
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   document.getElementById('modal-root').innerHTML = '';
+  avisoActualizacion(); // si se cerró con «Ahora no», vuelve a aparecer en la pantalla siguiente
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   window.scrollTo(0, 0);
   if (parts[0] === 'ajustes') return screenAjustes();
@@ -496,8 +497,15 @@ function screenAjustes() {
           <input type="file" id="bkFile" accept="application/json,.json" hidden>
         </div>
       </section>
+      <section class="card">
+        <h2>Versión de la app</h2>
+        <p class="help">Este teléfono tiene la versión <b>${APP_VERSION}</b>. La app busca versiones nuevas sola al abrirla y al volver a ella, y avisa con «Actualizar». Si no aparece el aviso, toca el botón.</p>
+        <button type="button" class="btn ghost full" id="ajUpd">${icon.refresh} Buscar actualización</button>
+      </section>
       <p class="foot">Versión ${APP_VERSION} · <span id="persist"></span></p>
     </main>`;
+
+  document.getElementById('ajUpd').onclick = () => forzarActualizacion();
 
   document.getElementById('ajSave').onclick = () => {
     const ns = getSettings();
@@ -572,17 +580,99 @@ window.addEventListener('beforeinstallprompt', (e) => {
   renderInstall();
 });
 
+/* ---------------------------- Actualizaciones ---------------------------- */
+// El teléfono no revisa sw.js mientras la app instalada sigue abierta o en segundo plano. Por eso se pide
+// reg.update() al abrir, al volver a primer plano, al recuperar conexión y cada 30 min (patrón de
+// formularios-solvers). La versión nueva se instala sola y toma el control (skipWaiting + claim), pero la
+// página NO se recarga sola: aparece el aviso «Hay una versión nueva — Actualizar», para no cortar al
+// inspector a mitad de un campo. Al tocar «Actualizar» se guarda el borrador (cleanup → persist.flush) y se
+// recarga. Ajustes → «Buscar actualización» fuerza la revisión y recarga sin preguntar (lo pidió la persona).
+let swReg = null;
+let lastCheck = 0;
+let updPendiente = false; // hay una versión nueva al mando y esta página sigue con la vieja
+let updForzada = false;   // la pidió el botón de Ajustes: recargar apenas tome el control
+
+function buscarActualizacion(force = false) {
+  if (!swReg || (!force && Date.now() - lastCheck < 60000)) return Promise.resolve();
+  lastCheck = Date.now();
+  return swReg.update().catch((e) => console.warn('SW update', e));
+}
+
+/** Versión publicada (lee VERSION de sw.js sin caché). */
+async function versionPublicada() {
+  try {
+    const t = await (await fetch('sw.js', { cache: 'no-store' })).text();
+    const m = /VERSION\s*=\s*'v?([\d.]+)'/.exec(t);
+    return m ? m[1] : null;
+  } catch { return null; }
+}
+
+/** Guarda lo que esté a medio escribir y recarga con la versión nueva. */
+function aplicarActualizacion() {
+  if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+  location.reload();
+}
+
+/** Muestra el aviso (fuera de #app, así sobrevive a los cambios de pantalla). */
+function avisoActualizacion() {
+  if (!updPendiente) return;
+  let el = document.getElementById('upd');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'upd';
+    el.className = 'upd';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `
+      <span class="upd-ic">${icon.refresh}</span>
+      <span class="upd-t" id="updTxt">Hay una versión nueva de la app</span>
+      <button type="button" class="btn primary sm" id="updOk">Actualizar</button>
+      <button type="button" class="icon-btn" id="updNo" aria-label="Ahora no">${icon.x}</button>`;
+    document.body.appendChild(el);
+    el.querySelector('#updOk').onclick = aplicarActualizacion;
+    el.querySelector('#updNo').onclick = () => { el.hidden = true; };
+    versionPublicada().then((v) => {
+      if (v && v !== APP_VERSION) el.querySelector('#updTxt').textContent = `Hay una versión nueva (${v})`;
+    });
+  }
+  el.hidden = false;
+}
+
+/** Botón «Buscar actualización» de Ajustes: fuerza la revisión y, si hay versión nueva, recarga. */
+async function forzarActualizacion() {
+  if (!('serviceWorker' in navigator) || !swReg) { location.reload(); return; }
+  if (updPendiente) { aplicarActualizacion(); return; }
+  toast('Buscando actualización…');
+  updForzada = true;
+  await buscarActualizacion(true);
+  const pub = await versionPublicada();
+  if (updPendiente) { aplicarActualizacion(); return; } // tomó el control mientras se revisaba
+  if (swReg.installing || swReg.waiting || (pub && pub !== APP_VERSION)) {
+    toast(pub && pub !== APP_VERSION ? `Instalando la versión ${pub}…` : 'Instalando la versión nueva…', 3000);
+    // si en 8 s no tomó el control (navegador lento), recargar igual: la versión nueva ya quedó en caché
+    setTimeout(aplicarActualizacion, 8000);
+  } else {
+    updForzada = false;
+    if (pub) toast(`Ya tienes la última versión (${APP_VERSION})`);
+    else toast('Sin conexión: no se pudo revisar', 3000);
+  }
+}
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((r) => { swReg = r; buscarActualizacion(true); })
+      .catch((e) => console.warn('SW', e));
   });
-  let refreshing = false;
-  const hadController = !!navigator.serviceWorker.controller;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') buscarActualizacion(); });
+  window.addEventListener('online', () => buscarActualizacion(true));
+  setInterval(() => buscarActualizacion(), 30 * 60000);
+  // la primera toma de control (primera instalación) no avisa; las siguientes (versión nueva) sí
+  let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || refreshing) return;
-    refreshing = true;
-    toast('App actualizada. Recargando…', 1500);
-    setTimeout(() => location.reload(), 1200);
+    if (!hadController) { hadController = true; return; }
+    if (updForzada) { aplicarActualizacion(); return; }
+    updPendiente = true;
+    avisoActualizacion();
   });
 }
 

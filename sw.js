@@ -1,6 +1,6 @@
 /* Service worker: deja la app disponible sin conexión.
    IMPORTANTE: al publicar cambios, sube VERSION (y APP_VERSION en js/config.js). */
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.2.1';
 const CACHE = 'formularios-merex-' + VERSION;
 
 const ASSETS = [
@@ -41,7 +41,9 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    // cache: 'reload' = pedir cada archivo a la red, sin la caché HTTP del navegador (GitHub Pages la deja 10 min):
+    // así la versión nueva no se instala con archivos viejos.
+    caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -58,6 +60,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // sw.js nunca desde la caché: la app lo lee para saber qué versión está publicada (Ajustes → Buscar actualización)
+  if (url.pathname === new URL(self.location).pathname) return;
 
   // Navegación: siempre la página principal (la app usa rutas con #)
   if (req.mode === 'navigate') {

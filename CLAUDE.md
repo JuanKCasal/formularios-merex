@@ -43,6 +43,7 @@ Tipos de campo del motor: text, date, time, number, seg, check3, heading, note, 
 ## Reglas al cambiar código
 - **Versión**: en cada cambio publicable, subir `VERSION` en `sw.js` **y** `APP_VERSION` en `js/config.js`; si no, los teléfonos siguen con la versión en caché.
 - **Archivos nuevos** → agregarlos a `ASSETS` de `sw.js`.
+- **Actualizaciones (v1.2.1)**: la app busca versiones nuevas sola (al abrir, al volver, al reconectar, cada 30 min) y, cuando la nueva toma el control, muestra «Hay una versión nueva — Actualizar»; NO recarga sola (el inspector puede estar escribiendo). «Actualizar» corre el `cleanup` de la pantalla antes de recargar. El `fetch` de `sw.js` no debe interceptar `sw.js` (la app lo lee para saber la versión publicada) y la instalación pide los archivos con `cache: 'reload'`.
 - **Compatibilidad de datos**: los informes viven en los teléfonos. Si se mueven/renombran claves, subir `DATA_V` en `schema.js` y adaptar en `migrate(d)` (se ejecuta al abrir el informe). Nunca romper borradores existentes.
 - **Tolerancias**: rangos y equivalencias solo en `tolerancias.js`. Valor redondeado a 1 decimal; ≤a verde, ≤b amarillo, >b rojo; `pres` = rojo si >0; `min` (Brix) = rojo bajo el mínimo.
 - **PDF**: textos fijos en negro, datos en azul; colores del semáforo iguales a la tabla Merex (verde 146,208,80 · amarillo 255,255,0 · rojo 255,0,0). Revisar que la pág. 1 no se desborde al agregar filas.
