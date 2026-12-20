@@ -7,6 +7,7 @@ import { mountSignature } from './signature.js';
 import { mountPhotos, delFotosDeInforme, allFotos, putFoto, blobToDataURL, dataURLToBlob } from './photos.js';
 import { icon, toast, confirmBox } from './ui.js';
 import { uid, esc, debounce, fechaHoraCL, todayISO, nowHM } from './util.js';
+import { tablaToleranciasPdf } from './tolpdf.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -106,7 +107,7 @@ function screenList(form) {
         <span class="item-meta"><span class="chip ${r.status === 'finalizado' ? 'ok' : ''}">${r.status === 'finalizado' ? 'PDF generado' : 'Borrador'}</span> Editado ${fechaHoraCL(r.updated)}</span>
       </a>
       <div class="item-acts">
-        <button class="icon-btn" data-dup="${esc(r.id)}" aria-label="Nuevo informe con el mismo productor" title="Nuevo con el mismo productor">${icon.copy}</button>
+        <button class="icon-btn" data-dup="${esc(r.id)}" aria-label="${esc(form.dupTitle || 'Nuevo informe con el mismo productor')}" title="${esc(form.dupTitle || 'Nuevo con el mismo productor')}">${icon.copy}</button>
         <button class="icon-btn danger" data-del="${esc(r.id)}" aria-label="Eliminar informe" title="Eliminar">${icon.trash}</button>
       </div>
     </article>`).join('');
@@ -120,7 +121,24 @@ function screenList(form) {
       <button class="btn primary big full" id="btnNew">${icon.plus} Nuevo informe</button>
       <h2 class="list-t">Informes guardados en este teléfono</h2>
       ${items || '<p class="empty">Aún no hay informes. Toca «Nuevo informe» para empezar.</p>'}
+      ${form.tolerancias ? `<button type="button" class="plain-link btn-link" id="btnTol">${icon.download} Tabla de tolerancias (PDF)</button>` : ''}
     </main>`;
+
+  const btnTol = document.getElementById('btnTol');
+  if (btnTol) btnTol.onclick = async () => {
+    if (!window.jspdf) { toast('El generador de PDF no se cargó. Revisa la conexión y recarga.'); return; }
+    btnTol.disabled = true;
+    try {
+      const { blob, filename } = await tablaToleranciasPdf(form);
+      download(blob, filename);
+      toast('Tabla de tolerancias descargada');
+    } catch (err) {
+      console.error(err);
+      toast('Error al generar el PDF');
+    } finally {
+      btnTol.disabled = false;
+    }
+  };
 
   document.getElementById('btnNew').onclick = () => {
     const rec = newRecord(form);
@@ -141,13 +159,14 @@ function screenList(form) {
     } else if (dup) {
       const r = getRecord(dup.dataset.dup);
       if (!r) return;
-      const keep = ['productor', 'variedad', 'unidad', 'muestra', 'inspector'];
+      const keep = form.dupKeep || ['productor', 'variedad', 'unidad', 'muestra', 'inspector'];
       const base = {};
       keep.forEach((k) => { if (r.data[k] !== undefined) base[k] = r.data[k]; });
+      if (form.dupNext) Object.assign(base, form.dupNext(r.data));
       base.fecha = todayISO();
       base.hora = nowHM();
       const rec = newRecord(form, base);
-      toast('Nuevo informe con el mismo productor');
+      toast(form.dupTitle ? `Nuevo informe: ${form.dupTitle.toLowerCase()}` : 'Nuevo informe con el mismo productor');
       location.hash = `#/f/${form.id}/${encodeURIComponent(rec.id)}`;
     }
   });
@@ -445,7 +464,7 @@ function download(blob, filename) {
 
 function screenAjustes() {
   const s = getSettings();
-  const listNames = { productor: 'Productores', variedad: 'Variedades', lote: 'Lotes' };
+  const listNames = { productor: 'Productores', variedad: 'Variedades (cerezas)', variedadArandano: 'Variedades (arándanos)', campoArandano: 'Campos (arándanos)', cuartel: 'Cuarteles', lote: 'Lotes' };
   const keys = [...new Set([...Object.keys(listNames), ...Object.keys(s.listas)])];
 
   app.innerHTML = `

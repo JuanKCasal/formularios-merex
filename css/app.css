@@ -76,6 +76,7 @@ svg { flex-shrink: 0; }
 .fc-go { color: var(--suave); }
 .tip { background: var(--amar-claro); border-radius: var(--radio); padding: 12px 14px; margin: 14px 0; font-size: .9rem; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .tip p { margin: 0; flex: 1 1 200px; }
+.btn-link { background: none; border: 0; padding: 0; font: inherit; color: var(--verde); cursor: pointer; }
 .plain-link { display: inline-flex; align-items: center; gap: 8px; margin: 14px 4px; text-decoration: none; font-weight: 600; }
 .foot { text-align: center; color: var(--suave); font-size: .8rem; padding: 16px; }
 
@@ -225,6 +226,8 @@ input:focus, textarea:focus { outline: none; border-color: var(--verde); box-sha
 .kpi span { font-size: .78rem; color: var(--suave); font-weight: 600; }
 .kpi strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .kpis.small .kpi strong { font-size: 1.05rem; }
+.kpi strong small { font-size: .72em; font-weight: 500; color: var(--suave); }
+.kpi.main strong small, .kpi.lv0 strong small, .kpi.lv1 strong small, .kpi.lv2 strong small { color: inherit; opacity: .8; }
 .kpi.main { background: var(--verde); color: #fff; }
 .kpi.main span { color: rgba(255, 255, 255, .85); }
 .kpi.wide { grid-column: 1 / -1; }

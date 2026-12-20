@@ -1,7 +1,7 @@
 {
   "name": "Formularios Merex",
   "short_name": "Merex",
-  "description": "Formularios de control de calidad Merex (Informecampo Cerezas)",
+  "description": "Formularios de control de calidad Merex (Informecampo Cerezas y Arándanos)",
   "lang": "es-CL",
   "start_url": "./",
   "scope": "./",

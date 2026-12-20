@@ -1,7 +1,7 @@
 # Formularios Merex
 
 Formularios web de control de calidad para Merex, pensados para usarse en el teléfono.
-El primero es **Informecampo Cerezas**: se llena por secciones, calcula los porcentajes y totales, y al terminar descarga o comparte un PDF que replica el formato impreso de Merex.
+Hay dos: **Informecampo Cerezas** e **Informecampo Arándanos**. Se llenan por secciones, calculan los porcentajes y totales, y al terminar descargan o comparten un PDF.
 
 Publicado en: https://juankcasal.github.io/formularios-merex/
 
@@ -31,6 +31,16 @@ Cálculos:
 - Firmeza FirmPro: n° de frutos por categoría → %.
 - Brix Dark y Light: varias lecturas con promedio.
 - Avisos: distribución de color o calibres que no suma 100 %, defecto mayor que la muestra, datos faltantes.
+
+## Informecampo Arándanos
+
+Secciones: Recepción (con N° de muestra) · Temperatura y envase · Calibres (J 12-13,9 · SJ 14-15,9 · 16 UP) · Defectos de condición · Defectos de calidad · Firmeza y Brix (Durofel, curva de firmeza, lecturas de Brix) · Fotos · Observaciones y firma · Resumen y PDF.
+
+- Un informe por muestra; el botón de duplicar crea la siguiente muestra del mismo lote.
+- Defectos y semáforo según la tabla **«Tolerancias Bulk Directo de Huerto» de arándanos** (`js/forms/arandanos/tolerancias.js`).
+- T° pulpa, Durofel y Brix: varias lecturas con promedio, mínimo y máximo.
+
+En la lista de cada formulario, **«Tabla de tolerancias (PDF)»** imprime la tabla vigente con una columna «Corrección» para que Merex la revise. Los cambios se hacen en `js/forms/<id>/tolerancias.js` y se publican.
 
 Fotos: hasta 12 por informe (cámara o galería), con comentario. Se reducen a 1600 px y se guardan en IndexedDB del teléfono; salen como anexo al final del PDF (2 por página) y se incluyen en el respaldo JSON.
 
@@ -71,7 +81,7 @@ Hace falta un servidor local (los módulos de JavaScript no funcionan abriendo e
 
 ```
 cd C:\dev\formularios-merex
-python -m http.server 8000
+py -m http.server 8000
 ```
 
 y abrir http://localhost:8000

@@ -2,6 +2,7 @@
 import { todayISO, nowHM } from '../../util.js';
 import { compute, renderSummary, strip, decorate } from './compute.js';
 import { generatePdf } from './pdf.js';
+import * as TOL from './tolerancias.js';
 import { COLORES, CALIBRES, CONDICION, CALIDAD, OXIDADA, FIRMPRO } from './fields.js';
 import { num } from '../../util.js';
 
@@ -170,6 +171,12 @@ const form = {
     }
   ],
 
+  tolerancias: {
+    ...TOL,
+    aviso: 'PENDIENTE DE CONFIRMAR: Cerezas usa hoy la misma tabla que Arándanos. Merex debe indicar la tabla de tolerancias propia de cerezas.',
+    notas: ['Equivalencias: partidura = lateral + apical + medialuna + por agua; machucón incluye hombros; pudrición incluye pudrición seca; russet y cicatrices = russet + herida cicatrizada;',
+      'frutos rojos = color rojo claro; frutos verdes = falta de color; Brix = promedio de las lecturas Dark y Light.']
+  },
   compute,
   renderSummary,
   strip,
