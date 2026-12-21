@@ -1,6 +1,7 @@
 // Formulario "Informecampo Arándanos" (control de calidad en terreno, Merex).
 // Parámetros: mensaje de Gabriel Moraga (19-12-2026), tabla de tolerancias de
-// Francisca Bastías (28-11-2026) e informe de recepción de LPS (calibres, firmeza, Brix).
+// Francisca Bastías (28-11-2026), informe de recepción de LPS y, desde la v1.3.0, la
+// Norma de Calidad Merex MX-MC-01 V.01 (temporada 2026-2027; Gabriel, 21-12-2026).
 import { todayISO, nowHM, num } from '../../util.js';
 import { compute, renderSummary, strip, decorate } from './compute.js';
 import { generatePdf } from './pdf.js';
@@ -8,7 +9,45 @@ import * as TOL from './tolerancias.js';
 import { CALIBRES, CONDICION, CALIDAD, OXIDADA, FIRMEZA } from './fields.js';
 
 // Versión de los datos del informe (sube cuando cambian las filas)
-const DATA_V = 1;
+const DATA_V = 2;
+
+const vacio = (x) => x === undefined || x === null || String(x).trim() === '';
+const conComa = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+
+/**
+ * v1 -> v2 (Norma MX-MC-01): el pre-calibre deja de ser defecto de calidad y pasa a ser
+ * una fila de la tabla de calibres; la curva de firmeza pasa a 5 categorías
+ * (Blanda -> Blando, Ultra firme -> Extra firme; Sensible es nueva).
+ */
+function migrarNorma(d) {
+  const sc = d['calid.preCalibre.cant'];
+  const sp = d['calid.preCalibre.pct'];
+  if (!vacio(sc) || !vacio(sp)) {
+    const sm = d['calid.modo'] || 'cant';
+    const calibreVacio = !Object.keys(d).some((k) => k.startsWith('calibre.') && k !== 'calibre.modo' && !vacio(d[k]));
+    if (calibreVacio) d['calibre.modo'] = sm;
+    const tm = d['calibre.modo'] || 'cant';
+    const m = num(d.muestra);
+    if (sm === tm) {
+      if (!vacio(sc)) d['calibre.preCalibre.cant'] = sc;
+      if (!vacio(sp)) d['calibre.preCalibre.pct'] = sp;
+    } else if (sm === 'cant' && num(sc) !== null && m > 0) {
+      d['calibre.preCalibre.pct'] = conComa((num(sc) / m) * 100);
+    } else if (sm === 'pct' && num(sp) !== null && m > 0) {
+      d['calibre.preCalibre.cant'] = conComa((num(sp) * m) / 100);
+    } else {
+      const nota = `Pre-calibre anotado antes en calidad: ${!vacio(sc) ? sc : sp + '%'} (revisar en Calibres).`;
+      d.observaciones = d.observaciones ? `${d.observaciones}\n${nota}` : nota;
+    }
+  }
+  delete d['calid.preCalibre.cant'];
+  delete d['calid.preCalibre.pct'];
+  for (const [de, a] of [['blanda', 'blando'], ['ultraFirme', 'extraFirme']]) {
+    if (!vacio(d[`firmeza.${de}`]) && vacio(d[`firmeza.${a}`])) d[`firmeza.${a}`] = d[`firmeza.${de}`];
+    delete d[`firmeza.${de}`];
+  }
+  if (!Array.isArray(d.firmpro)) d.firmpro = ['', '', '', '', ''];
+}
 
 const form = {
   id: 'arandanos',
@@ -43,6 +82,7 @@ const form = {
       tipoEnvase: 'bins',
       tPulpa: ['', '', ''],
       durofel: ['', '', '', '', ''],
+      firmpro: ['', '', '', '', ''],
       brix: ['', '', ''],
       inspector: settings.inspector || '',
       fotos: [],
@@ -54,6 +94,7 @@ const form = {
   migrate(d) {
     if ((d._v || 1) >= DATA_V && Array.isArray(d.fotos)) return false;
     if (!Array.isArray(d.fotos)) d.fotos = [];
+    if ((d._v || 1) < 2) migrarNorma(d);
     d._v = DATA_V;
     return true;
   },
@@ -85,7 +126,7 @@ const form = {
         { type: 'seg', k: 'tipoEnvase', label: 'Envase', options: [{ v: 'bins', l: 'Bins' }, { v: 'totes', l: 'Totes' }, { v: 'bandejas', l: 'Bandejas' }] },
         { type: 'number', k: 'nEnvases', label: 'N° de envases', int: true, half: true },
         { type: 'seg', k: 'unidad', label: 'Unidad de la muestra', options: [{ v: 'frutos', l: 'N° frutos' }, { v: 'gr', l: 'Gramos' }], help: 'Se usa en toda la hoja: calibres y defectos.' },
-        { type: 'number', k: 'muestra', label: 'Muestra', unitFrom: 'unidad', help: 'Los porcentajes se calculan sobre este valor. También puedes ingresar los % directo en cada tabla.' }
+        { type: 'number', k: 'muestra', label: 'Muestra', unitFrom: 'unidad', help: 'Los porcentajes se calculan sobre este valor. También puedes ingresar los % directo en cada tabla. Muestra según la norma (por variedad): menos de 4 pallets 500 g · 4 a 8 pallets 1000 g · 8 a 12 pallets 1500 g · más de 12 pallets 2000 g.' }
       ]
     },
     {
@@ -105,7 +146,7 @@ const form = {
       id: 'calibres',
       title: 'Calibres',
       items: [
-        { type: 'heading', label: 'Distribución de calibres' },
+        { type: 'heading', label: 'Distribución de calibres', help: 'Calibres de la norma Merex: pre-calibre menor a 12 mm, J 12,1 a 14 mm, SJ 14,1 a 16 mm y 16 UP mayor a 16 mm. El pre-calibre no es exportable.' },
         { type: 'dist', k: 'calibre', colLabel: 'Calibre', rows: CALIBRES }
       ]
     },
@@ -131,8 +172,10 @@ const form = {
       id: 'firmeza',
       title: 'Firmeza y Brix',
       items: [
+        { type: 'note', html: 'Según la norma, la firmeza y el calibre se miden en una muestra aparte de 100 frutos sin manipular, con el FirmPro.' },
+        { type: 'readings', k: 'firmpro', label: 'Firmeza FirmPro (UFP)' },
         { type: 'readings', k: 'durofel', label: 'Firmeza Durofel (UD)' },
-        { type: 'counts', k: 'firmeza', label: 'Curva de firmeza (máquina)', rows: FIRMEZA },
+        { type: 'counts', k: 'firmeza', label: 'Curva de firmeza (FirmPro)', rows: FIRMEZA },
         { type: 'heading', label: 'Sólidos solubles' },
         { type: 'readings', k: 'brix', label: 'Brix (°Bx)' }
       ]
@@ -162,8 +205,8 @@ const form = {
 
   tolerancias: {
     ...TOL,
-    notas: ['Equivalencias: partidura = grieta por agua; desgarro pedicelar = pedicelo desgarrado; exudación / colapsado = rota; russet y cicatrices = russet / herida cicatrizada; pedicelo = frutos con pedicelo.',
-      'Fuente: tabla enviada por Gabriel Moraga (WhatsApp, 27-11-2026) y Francisca Bastías (correo, 28-11-2026).']
+    notas: ['Equivalencias: partidura = grieta por agua; desgarro pedicelar = pedicelo desgarrado; exudación / colapsado = exudación de jugo + fruta colapsada; russet y cicatrices = russet / cicatrices + herida abierta cicatrizada; pedicelo = frutos con pedicelo; pre-calibre = fila «Pre-calibre» de la tabla de calibres.',
+      'Fuente: tabla enviada por Gabriel Moraga (WhatsApp, 27-11-2026) y Francisca Bastías (correo, 28-11-2026). Además, el informe compara con la Tabla 9 (producto terminado) de la Norma MX-MC-01 V.01: cumple / no cumple.']
   },
   compute,
   renderSummary,

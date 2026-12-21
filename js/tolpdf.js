@@ -102,15 +102,42 @@ export async function tablaToleranciasPdf(form) {
     y += 4;
   }
 
-  if (y + (2 + (form.tolerancias.notas || []).length) * 3.6 + 10 > 198) { doc.addPage(); cabecera(); y = 29; }
+  // Tabla de producto terminado (Arándanos: Norma MX-MC-01, Tabla 9): un tope por defecto.
+  const TERM = form.tolerancias.TERMINADO;
+  if (TERM) {
+    const wt = [62, 24, 138, 49];
+    for (const [g, nombre] of [['cond', 'CONDICIÓN'], ['calid', 'CALIDAD']]) {
+      if (!TERM[g]) continue;
+      if (y + h * (TERM[g].length + 2) > 195) { doc.addPage(); cabecera(); y = 29; }
+      if (g === 'cond') {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...NEGRO);
+        doc.text(`Referencia: ${form.tolerancias.TERMINADO_FUENTE || 'producto terminado'} — el informe dice «cumple / no cumple», no cambia el semáforo.`, 12, y + 1, { baseline: 'middle' });
+        y += 4;
+      }
+      let x = 12;
+      [[`PRODUCTO TERMINADO — ${nombre}`, { bold: true, fill: GRIS }], ['Tope (%)', { bold: true, align: 'center', fill: GRIS }], ['Se calcula con (filas del formulario)', { bold: true, fill: GRIS }], ['Corrección', { bold: true, align: 'center', fill: GRIS }]]
+        .forEach(([t, o], i) => { cell(x, y, wt[i], h, t, o); x += wt[i]; });
+      y += h;
+      for (const p of TERM[g]) {
+        x = 12;
+        [[p.l, { bold: !!p.total }], [`${String(p.max).replace('.', ',')} %`, { align: 'center' }], [origen(p), { size: 6.8, txt: AZUL }], ['', {}]]
+          .forEach(([t, o], i) => { cell(x, y, wt[i], h, t, o); x += wt[i]; });
+        y += h;
+      }
+      y += 4;
+    }
+  }
+
+  if (y + (4 + 2 * (form.tolerancias.notas || []).length) * 3.4 + 10 > 198) { doc.addPage(); cabecera(); y = 29; }
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(70, 70, 70);
   const notas = [
     'Cómo se clasifica: el valor se redondea a 1 decimal. Rango: hasta el límite de la primera columna = verde; hasta el de la segunda = amarillo; sobre eso = rojo.',
     '«Ausente / Presente»: cualquier valor mayor que 0 es rojo. Brix: bajo el mínimo es rojo. Filas sin dato cuentan como 0 si la tabla del formulario tiene datos.',
     ...(form.tolerancias.notas || [])
   ];
-  notas.forEach((n, i) => doc.text(n, 12, y + i * 3.6, { baseline: 'middle', maxWidth: W - 24 }));
-  y += notas.length * 3.6 + 8;
+  const lineas = notas.flatMap((n) => doc.splitTextToSize(n, W - 24));
+  lineas.forEach((ln, i) => doc.text(ln, 12, y + i * 3.4, { baseline: 'middle' }));
+  y += lineas.length * 3.4 + 8;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...NEGRO);
   [['Revisado por:', 12], ['Fecha:', 120], ['Firma:', 190]].forEach(([l, x]) => {
     doc.text(l, x, y, { baseline: 'middle' });

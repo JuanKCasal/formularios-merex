@@ -49,12 +49,13 @@ Tipos de campo del motor: text, date, time, number, seg, check3, heading, note, 
 - **PDF**: textos fijos en negro, datos en azul; colores del semáforo iguales a la tabla Merex (verde 146,208,80 · amarillo 255,255,0 · rojo 255,0,0). Revisar que la pág. 1 no se desborde al agregar filas.
 - Nuevo formulario: copiar `js/forms/arandanos/` (o `cerezas/`), registrarlo en `js/forms/registry.js`, sumar sus archivos a `ASSETS`. Usar listas recordadas con nombre propio (p. ej. `variedadArandano`) para no mezclar especies. Opcional: `dupKeep`, `dupNext`, `dupTitle` para el botón de duplicar.
 - **Las tolerancias no se editan en el teléfono** (decisión de Juan): Merex revisa el PDF de la tabla y Juan cambia `tolerancias.js`. Cada `schema.js` expone `tolerancias` (`aviso`, `notas`) para ese PDF.
+- **Arándanos sigue la Norma de Calidad Merex MX-MC-01 V.01** (temporada 2026-2027): calibres (Tabla 3), curva de firmeza (Tabla 4), defectos (Tabla 9 y lámina). El semáforo A/B/C es el de huerto (`TOLERANCIAS`); la Tabla 9 (`TERMINADO`) solo dice cumple / no cumple; exportable < 75 % = lote objetado (`EXPORTABLE_MIN`). El pre-calibre es fila de calibres y se resta del exportable.
 - **Tolerancias de Cerezas por confirmar**: la tabla que usa Cerezas es la misma que Francisca mandó como de arándanos (28-11).
 - Pendiente conocido: `codigo` y `revision` del documento Merex en `schema.js` (vacíos).
 
 ## Probar
 - Local: `py -m http.server 8000` (en la PC Elizabeth `python` es el de Inkscape) en la carpeta y abrir http://localhost:8000 (los módulos no funcionan con file://).
-- Pruebas automáticas: Playwright (Python) con `devices['Pixel 7']` / `['iPhone 13']`, `service_workers='block'`; revisar errores de consola, descargar el PDF y mirarlo (pdftoppm). Arándanos, datos del WhatsApp de Gabriel (19-12) en %: condición 13 (C) · calidad 28 (3) · exportable 59. Cerezas, datos de ejemplo de la hoja Merex: condición 20,8 · calidad 9,4 · suma 30,2 · exportable 69,8 (con el criterio v1.0, antes de mover Pitting a condición).
+- Pruebas automáticas: Playwright (Python) con `devices['Pixel 7']` / `['iPhone 13']`, `service_workers='block'`; revisar errores de consola, descargar el PDF y mirarlo (pdftoppm). Arándanos, datos del WhatsApp de Gabriel (19-12) en %: condición 13 (C) · calidad 28 (3) · exportable 59 (desde v1.3.0 el pre-calibre sale de calidad: con 3 % de pre-calibre, calidad 25 y exportable 59, lote objetado). Cerezas, datos de ejemplo de la hoja Merex: condición 20,8 · calidad 9,4 · suma 30,2 · exportable 69,8 (con el criterio v1.0, antes de mover Pitting a condición).
 
 ## Publicar (PowerShell, en C:\dev\formularios-merex)
 1. Subir versiones (ver arriba).

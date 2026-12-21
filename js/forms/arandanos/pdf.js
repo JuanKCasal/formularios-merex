@@ -5,7 +5,7 @@ import { APP_VERSION } from '../../config.js';
 import { unitLabel } from '../../engine.js';
 import { CALIBRES, CONDICION, CALIDAD, FIRMEZA } from './fields.js';
 import { firmezaPredominante } from './compute.js';
-import { evaluar, NIVELES, rangos } from './tolerancias.js';
+import { evaluar, evaluarTerminado, NIVELES, rangos, EXPORTABLE_MIN, TERMINADO_FUENTE } from './tolerancias.js';
 import { fotosParaPdf } from '../../photos.js';
 
 const AZUL = [19, 35, 91];
@@ -233,18 +233,55 @@ export async function generatePdf(d, calc, form) {
   const ox = tol.cond.items.find((it) => it.p.id === 'oxidada');
   const bx = tol.calid.items.find((it) => it.p.id === 'brix');
   const fp = firmezaPredominante(calc);
+  const obj = calc.objetado;
+  const avgTxt = (k) => (calc[`${k}.avg`] !== null && calc[`${k}.avg`] !== undefined ? P(calc[`${k}.avg`]) : '');
   row(12, y, [50, 40], 5.5, [{ t: 'SUMA TOTAL DE DEFECTOS', bold: true }, { t: calc.suma !== null ? P(calc.suma) + ' %' : '', value: true, align: 'center', bold: true }]);
-  row(12, y + 5.5, [50, 40], 5.5, [{ t: 'ESTIMACIÓN EXPORTABLE', bold: true }, { t: calc.exportable !== null ? P(calc.exportable) + ' %' : '', value: true, align: 'center', bold: true }]);
-  row(12, y + 11, [50, 40], 5.5, [{ t: 'Frutos pulpa oxidada (%)', bold: true }, { t: ox.v !== null ? P(ox.v) + ' %' : '', value: true, align: 'center', fill: ox.n === null ? null : SUAVE[ox.n] }]);
+  row(12, y + 5.5, [50, 40], 5.5, [{ t: 'Pre-calibre (< 12 mm) (%)', bold: true }, { t: calc.preCalibre !== null ? P(calc.preCalibre) + ' %' : '', value: true, align: 'center' }]);
+  row(12, y + 11, [50, 40], 5.5, [
+    { t: 'ESTIMACIÓN EXPORTABLE', bold: true, fill: obj ? FUERTE[2] : null, txt: obj ? TXT_FUERTE[2] : null },
+    { t: calc.exportable !== null ? P(calc.exportable) + ' %' + (obj ? ' · OBJETADO' : '') : '', value: !obj, align: 'center', bold: true, fill: obj ? FUERTE[2] : null, txt: obj ? TXT_FUERTE[2] : null }
+  ]);
+  row(12, y + 16.5, [50, 40], 5.5, [{ t: 'Frutos pulpa oxidada (%)', bold: true }, { t: ox.v !== null ? P(ox.v) + ' %' : '', value: true, align: 'center', fill: ox.n === null ? null : SUAVE[ox.n] }]);
   row(108, y, [50, 40], 5.5, [{ t: 'Brix promedio (°Bx)', bold: true }, { t: bx.v !== null ? P(bx.v) : '', value: true, align: 'center', fill: bx.n === null ? null : SUAVE[bx.n] }]);
-  row(108, y + 5.5, [50, 40], 5.5, [{ t: 'Durofel promedio (UD)', bold: true }, { t: calc['durofel.avg'] !== null ? P(calc['durofel.avg']) : '', value: true, align: 'center' }]);
-  row(108, y + 11, [50, 40], 5.5, [{ t: 'Firmeza predominante', bold: true }, { t: fp ? `${fp.l} (${P(fp.p)} %)` : '', value: true, align: 'center' }]);
+  row(108, y + 5.5, [50, 40], 5.5, [{ t: 'FirmPro promedio (UFP)', bold: true }, { t: avgTxt('firmpro'), value: true, align: 'center' }]);
+  row(108, y + 11, [50, 40], 5.5, [{ t: 'Durofel promedio (UD)', bold: true }, { t: avgTxt('durofel'), value: true, align: 'center' }]);
+  row(108, y + 16.5, [50, 40], 5.5, [{ t: 'Firmeza predominante', bold: true }, { t: fp ? `${fp.l} (${P(fp.p)} %)` : '', value: true, align: 'center' }]);
 
-  y += 16.5 + 4;
+  y += 22 + 3;
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(6.5);
   doc.setTextColor(90, 90, 90);
-  doc.text('Colores según tolerancias "Bulk directo de huerto": verde = dentro · amarillo = en el límite · rojo = fuera. Detalle en la página 2.', 105, y, { align: 'center', baseline: 'middle' });
+  doc.text(`Exportable = 100 - condición - calidad - pre-calibre. Bajo ${EXPORTABLE_MIN} % el lote se objeta (norma Merex MX-MC-01, punto 3).`, 105, y, { align: 'center', baseline: 'middle' });
+  doc.text('Colores según tolerancias "Bulk directo de huerto": verde = dentro · amarillo = en el límite · rojo = fuera. Detalle en la página 2.', 105, y + 3.2, { align: 'center', baseline: 'middle' });
+
+  /* ---------- Tabla 9 de la norma: producto terminado (cumple / no cumple) ---------- */
+  y += 7;
+  const term = calc.term || evaluarTerminado(calc, { dist: {} });
+  cell(12, y, 186, 4.8, `TOLERANCIA PRODUCTO TERMINADO — ${TERMINADO_FUENTE.toUpperCase()}`, { bold: true, align: 'center', size: 6.8, fill: GRIS });
+  y += 6;
+  const r5 = 3.9;
+  const tw9 = [48, 14, 14, 14];
+  function tablaTerm(x, g, titulo) {
+    let yy = y;
+    row(x, yy, tw9, r5, [{ t: titulo, bold: true, fill: GRIS, size: 6.3 }, { t: 'Valor', bold: true, align: 'center', fill: GRIS, size: 6 }, { t: 'Tope', bold: true, align: 'center', fill: GRIS, size: 6 }, { t: 'Cumple', bold: true, align: 'center', fill: GRIS, size: 6 }]);
+    yy += r5;
+    for (const it of term[g]) {
+      const f = it.ok === null ? null : it.ok ? FUERTE[0] : FUERTE[2];
+      row(x, yy, tw9, r5, [
+        { t: it.p.l, bold: !!it.p.total, size: 6 },
+        { t: it.v === null ? '' : P(it.v) + ' %', value: true, align: 'center', size: 5.8, bold: !!it.p.total },
+        { t: `${fmt(it.p.max, 0)} %`, align: 'center', size: 6 },
+        { t: it.ok === null ? '–' : it.ok ? 'SÍ' : 'NO', bold: true, align: 'center', size: 6, fill: f, txt: it.ok === false ? TXT_FUERTE[2] : null }
+      ]);
+      yy += r5;
+    }
+    return yy;
+  }
+  y = Math.max(tablaTerm(12, 'cond', 'CONDICIÓN'), tablaTerm(108, 'calid', 'CALIDAD'));
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(6);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Solo informa: no cambia el semáforo de huerto. Heridas abiertas = herida abierta + partidura (como en la lámina «Defectos en arándanos»).', 105, y + 2.5, { align: 'center', baseline: 'middle' });
 
   function pie() {
     doc.setFont('helvetica', 'normal');
@@ -319,8 +356,8 @@ export async function generatePdf(d, calc, form) {
   doc.setFontSize(6.2);
   doc.setTextColor(90, 90, 90);
   y += resLines.length * 3.4 + 2;
-  doc.text('Equivalencias: partidura = grieta por agua; desgarro pedicelar = pedicelo desgarrado; exudación / colapsado = rota; russet y cicatrices = russet / herida cicatrizada;', 12, y, { baseline: 'middle' });
-  doc.text('pedicelo = frutos con pedicelo; Brix = promedio de las lecturas. Filas sin dato cuentan como 0 si la tabla tiene datos.', 12, y + 3, { baseline: 'middle' });
+  doc.text('Equivalencias: partidura = grieta por agua; desgarro pedicelar = pedicelo desgarrado; exudación / colapsado = exudación de jugo + fruta colapsada; russet y cicatrices = russet /', 12, y, { baseline: 'middle' });
+  doc.text('cicatrices + herida abierta cicatrizada; pedicelo = frutos con pedicelo; pre-calibre = tabla de calibres; Brix = promedio de las lecturas. Filas sin dato cuentan como 0 si la tabla tiene datos.', 12, y + 3, { baseline: 'middle' });
 
   // Firmeza (Durofel y curva) y Brix
   let ty = y + 8;
@@ -328,15 +365,16 @@ export async function generatePdf(d, calc, form) {
   const st = (k) => [calc[`${k}.avg`], calc[`${k}.min`], calc[`${k}.max`]].map((x) => (x === null || x === undefined ? '' : fmt(x, 1)));
   const lw = [34, 86, 22, 22, 22];
   row(12, ty, lw, r3, [{ t: 'LECTURAS', bold: true, fill: GRIS }, { t: 'Valores', bold: true, align: 'center', fill: GRIS }, { t: 'Promedio', bold: true, align: 'center', fill: GRIS }, { t: 'Mín.', bold: true, align: 'center', fill: GRIS }, { t: 'Máx.', bold: true, align: 'center', fill: GRIS }]);
-  [['Firmeza Durofel (UD)', 'durofel'], ['Brix (°Bx)', 'brix'], ['T° pulpa (°C)', 'tPulpa']].forEach(([l, k], i) => {
+  const LECT = [['Firmeza FirmPro (UFP)', 'firmpro'], ['Firmeza Durofel (UD)', 'durofel'], ['Brix (°Bx)', 'brix'], ['T° pulpa (°C)', 'tPulpa']];
+  LECT.forEach(([l, k], i) => {
     const [a, mn, mx] = st(k);
     row(12, ty + r3 * (i + 1), lw, r3, [{ t: l }, { t: lect(k, 1), value: true, align: 'center' }, { t: a, value: true, align: 'center', bold: true }, { t: mn, value: true, align: 'center' }, { t: mx, value: true, align: 'center' }]);
   });
-  ty += r3 * 4 + 2.5;
-  const fw = [34, 22, 22];
-  row(12, ty, fw, r3, [{ t: 'CURVA DE FIRMEZA', bold: true, fill: GRIS }, { t: 'n° frutos', bold: true, align: 'center', fill: GRIS }, { t: '%', bold: true, align: 'center', fill: GRIS }]);
+  ty += r3 * (LECT.length + 1) + 2.5;
+  const fw = [26, 44, 18, 18];
+  row(12, ty, fw, r3, [{ t: 'CURVA DE FIRMEZA', bold: true, fill: GRIS }, { t: 'Rango (Tabla 4 de la norma)', bold: true, align: 'center', fill: GRIS, size: 6.2 }, { t: 'n° frutos', bold: true, align: 'center', fill: GRIS }, { t: '%', bold: true, align: 'center', fill: GRIS }]);
   FIRMEZA.forEach((r, i) => {
-    row(12, ty + r3 * (i + 1), fw, r3, [{ t: r.l }, { t: v(`firmeza.${r.id}`), value: true, align: 'center' }, { t: P(calc[`firmeza.${r.id}.pct`]), value: true, align: 'center' }]);
+    row(12, ty + r3 * (i + 1), fw, r3, [{ t: r.l }, { t: r.hint, align: 'center', size: 6 }, { t: v(`firmeza.${r.id}`), value: true, align: 'center' }, { t: P(calc[`firmeza.${r.id}.pct`]), value: true, align: 'center' }]);
   });
   ty += r3 * (FIRMEZA.length + 1);
 

@@ -3,3 +3,4 @@ Thumbs.db
 *.log
 node_modules/
 .vscode/
+_to_delete/

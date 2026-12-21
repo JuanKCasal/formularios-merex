@@ -122,7 +122,7 @@ const R = {
   counts(f, d) {
     const rows = f.rows.map((r) => `
       <div class="dist-row">
-        <span class="dl">${esc(r.l)}</span>
+        <span class="dl">${esc(r.l)}${r.hint ? ` <small>${esc(r.hint)}</small>` : ''}</span>
         <input type="text" inputmode="numeric" data-k="${esc(f.k)}.${r.id}" data-num="1" value="${val(d, `${f.k}.${r.id}`)}" aria-label="${esc(r.l)}">
         <output data-calc="${esc(f.k)}.${r.id}.pct" data-suffix="%"></output>
       </div>`).join('');
