@@ -205,8 +205,13 @@ const form = {
 
   tolerancias: {
     ...TOL,
-    notas: ['Equivalencias: partidura = grieta por agua; desgarro pedicelar = pedicelo desgarrado; exudación / colapsado = exudación de jugo + fruta colapsada; russet y cicatrices = russet / cicatrices + herida abierta cicatrizada; pedicelo = frutos con pedicelo; pre-calibre = fila «Pre-calibre» de la tabla de calibres.',
-      'Fuente: tabla enviada por Gabriel Moraga (WhatsApp, 27-11-2026) y Francisca Bastías (correo, 28-11-2026). Además, el informe compara con la Tabla 9 (producto terminado) de la Norma MX-MC-01 V.01: cumple / no cumple.']
+    titulo: 'TOLERANCIAS NORMA MEREX MX-MC-01 (TABLA 9)',
+    clasifica: [
+      'Cómo se clasifica: el valor se redondea a 1 decimal. Sobre el tope = rojo (fuera de parámetro); desde el 80 % del tope hasta el tope = amarillo; bajo el 80 % = verde (dentro de parámetro).',
+      'Con tope 0 % no hay amarillo: cualquier valor mayor que 0 es rojo. Filas sin dato cuentan como 0 si la tabla del formulario tiene datos.'
+    ],
+    notas: ['Heridas abiertas = herida abierta + partidura (la lámina «Defectos en arándanos» de la norma las junta). Las filas que la Tabla 9 no tiene (sobre madura, con pedicelo, contaminación, colapsada, helada, otros) suman al total pero no se pintan; pre-calibre, pulpa oxidada y Brix se informan sin color. Bajo 75 % de exportable el lote se objeta.',
+      'Fuente: Norma de Calidad Merex MX-MC-01 V.01, temporada 2026-2027 (enviada por Gabriel Moraga, 21-12-2026). Semáforo pedido por Gabriel: rojo sobre el tope, amarillo desde el 80 % del tope, verde bajo eso.']
   },
   compute,
   renderSummary,

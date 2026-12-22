@@ -62,7 +62,7 @@ export async function tablaToleranciasPdf(form) {
     pag += 1;
     if (logo) doc.addImage(logo, 'PNG', 12, 8, 34, 34 / 2.285);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NEGRO);
-    doc.text(`TOLERANCIAS BULK DIRECTO DE HUERTO — ${form.title.toUpperCase()}`, W / 2, 13, { align: 'center', baseline: 'middle' });
+    doc.text(`${form.tolerancias.titulo || 'TOLERANCIAS BULK DIRECTO DE HUERTO'} — ${form.title.toUpperCase()}`, W / 2, 13, { align: 'center', baseline: 'middle' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
     doc.text(`Tabla vigente en Formularios Merex v${APP_VERSION} · impresa el ${fechaHoraCL(Date.now())}`, W / 2, 19, { align: 'center', baseline: 'middle' });
     doc.line(12, 25, W - 12, 25);
@@ -131,8 +131,10 @@ export async function tablaToleranciasPdf(form) {
   if (y + (4 + 2 * (form.tolerancias.notas || []).length) * 3.4 + 10 > 198) { doc.addPage(); cabecera(); y = 29; }
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(70, 70, 70);
   const notas = [
-    'Cómo se clasifica: el valor se redondea a 1 decimal. Rango: hasta el límite de la primera columna = verde; hasta el de la segunda = amarillo; sobre eso = rojo.',
-    '«Ausente / Presente»: cualquier valor mayor que 0 es rojo. Brix: bajo el mínimo es rojo. Filas sin dato cuentan como 0 si la tabla del formulario tiene datos.',
+    ...(form.tolerancias.clasifica || [
+      'Cómo se clasifica: el valor se redondea a 1 decimal. Rango: hasta el límite de la primera columna = verde; hasta el de la segunda = amarillo; sobre eso = rojo.',
+      '«Ausente / Presente»: cualquier valor mayor que 0 es rojo. Brix: bajo el mínimo es rojo. Filas sin dato cuentan como 0 si la tabla del formulario tiene datos.'
+    ]),
     ...(form.tolerancias.notas || [])
   ];
   const lineas = notas.flatMap((n) => doc.splitTextToSize(n, W - 24));

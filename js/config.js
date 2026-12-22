@@ -1,4 +1,4 @@
 // Configuración general de la app.
 // Al publicar cambios, sube APP_VERSION y también VERSION en sw.js.
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 export const APP_NAME = 'Formularios Merex';

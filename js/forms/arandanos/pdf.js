@@ -5,7 +5,7 @@ import { APP_VERSION } from '../../config.js';
 import { unitLabel } from '../../engine.js';
 import { CALIBRES, CONDICION, CALIDAD, FIRMEZA } from './fields.js';
 import { firmezaPredominante } from './compute.js';
-import { evaluar, evaluarTerminado, NIVELES, rangos, EXPORTABLE_MIN, TERMINADO_FUENTE } from './tolerancias.js';
+import { evaluar, NIVELES, rangos, EXPORTABLE_MIN, FUENTE } from './tolerancias.js';
 import { fotosParaPdf } from '../../photos.js';
 
 const AZUL = [19, 35, 91];
@@ -230,8 +230,8 @@ export async function generatePdf(d, calc, form) {
   );
 
   y = yEnd + 4;
-  const ox = tol.cond.items.find((it) => it.p.id === 'oxidada');
-  const bx = tol.calid.items.find((it) => it.p.id === 'brix');
+  const ox = calc['oxid.pulpaOxidada.pct'] ?? null;
+  const bx = calc['brix.avg'] ?? null;
   const fp = firmezaPredominante(calc);
   const obj = calc.objetado;
   const avgTxt = (k) => (calc[`${k}.avg`] !== null && calc[`${k}.avg`] !== undefined ? P(calc[`${k}.avg`]) : '');
@@ -241,8 +241,8 @@ export async function generatePdf(d, calc, form) {
     { t: 'ESTIMACIÓN EXPORTABLE', bold: true, fill: obj ? FUERTE[2] : null, txt: obj ? TXT_FUERTE[2] : null },
     { t: calc.exportable !== null ? P(calc.exportable) + ' %' + (obj ? ' · OBJETADO' : '') : '', value: !obj, align: 'center', bold: true, fill: obj ? FUERTE[2] : null, txt: obj ? TXT_FUERTE[2] : null }
   ]);
-  row(12, y + 16.5, [50, 40], 5.5, [{ t: 'Frutos pulpa oxidada (%)', bold: true }, { t: ox.v !== null ? P(ox.v) + ' %' : '', value: true, align: 'center', fill: ox.n === null ? null : SUAVE[ox.n] }]);
-  row(108, y, [50, 40], 5.5, [{ t: 'Brix promedio (°Bx)', bold: true }, { t: bx.v !== null ? P(bx.v) : '', value: true, align: 'center', fill: bx.n === null ? null : SUAVE[bx.n] }]);
+  row(12, y + 16.5, [50, 40], 5.5, [{ t: 'Frutos pulpa oxidada (%)', bold: true }, { t: ox !== null ? P(ox) + ' %' : '', value: true, align: 'center' }]);
+  row(108, y, [50, 40], 5.5, [{ t: 'Brix promedio (°Bx)', bold: true }, { t: bx !== null ? P(bx) : '', value: true, align: 'center' }]);
   row(108, y + 5.5, [50, 40], 5.5, [{ t: 'FirmPro promedio (UFP)', bold: true }, { t: avgTxt('firmpro'), value: true, align: 'center' }]);
   row(108, y + 11, [50, 40], 5.5, [{ t: 'Durofel promedio (UD)', bold: true }, { t: avgTxt('durofel'), value: true, align: 'center' }]);
   row(108, y + 16.5, [50, 40], 5.5, [{ t: 'Firmeza predominante', bold: true }, { t: fp ? `${fp.l} (${P(fp.p)} %)` : '', value: true, align: 'center' }]);
@@ -252,36 +252,8 @@ export async function generatePdf(d, calc, form) {
   doc.setFontSize(6.5);
   doc.setTextColor(90, 90, 90);
   doc.text(`Exportable = 100 - condición - calidad - pre-calibre. Bajo ${EXPORTABLE_MIN} % el lote se objeta (norma Merex MX-MC-01, punto 3).`, 105, y, { align: 'center', baseline: 'middle' });
-  doc.text('Colores según tolerancias "Bulk directo de huerto": verde = dentro · amarillo = en el límite · rojo = fuera. Detalle en la página 2.', 105, y + 3.2, { align: 'center', baseline: 'middle' });
+  doc.text(`Colores según ${FUENTE}: verde = dentro, amarillo = desde el 80 % del tope, rojo = sobre el tope. Detalle en la página 2.`, 105, y + 3.2, { align: 'center', baseline: 'middle' });
 
-  /* ---------- Tabla 9 de la norma: producto terminado (cumple / no cumple) ---------- */
-  y += 7;
-  const term = calc.term || evaluarTerminado(calc, { dist: {} });
-  cell(12, y, 186, 4.8, `TOLERANCIA PRODUCTO TERMINADO — ${TERMINADO_FUENTE.toUpperCase()}`, { bold: true, align: 'center', size: 6.8, fill: GRIS });
-  y += 6;
-  const r5 = 3.9;
-  const tw9 = [48, 14, 14, 14];
-  function tablaTerm(x, g, titulo) {
-    let yy = y;
-    row(x, yy, tw9, r5, [{ t: titulo, bold: true, fill: GRIS, size: 6.3 }, { t: 'Valor', bold: true, align: 'center', fill: GRIS, size: 6 }, { t: 'Tope', bold: true, align: 'center', fill: GRIS, size: 6 }, { t: 'Cumple', bold: true, align: 'center', fill: GRIS, size: 6 }]);
-    yy += r5;
-    for (const it of term[g]) {
-      const f = it.ok === null ? null : it.ok ? FUERTE[0] : FUERTE[2];
-      row(x, yy, tw9, r5, [
-        { t: it.p.l, bold: !!it.p.total, size: 6 },
-        { t: it.v === null ? '' : P(it.v) + ' %', value: true, align: 'center', size: 5.8, bold: !!it.p.total },
-        { t: `${fmt(it.p.max, 0)} %`, align: 'center', size: 6 },
-        { t: it.ok === null ? '–' : it.ok ? 'SÍ' : 'NO', bold: true, align: 'center', size: 6, fill: f, txt: it.ok === false ? TXT_FUERTE[2] : null }
-      ]);
-      yy += r5;
-    }
-    return yy;
-  }
-  y = Math.max(tablaTerm(12, 'cond', 'CONDICIÓN'), tablaTerm(108, 'calid', 'CALIDAD'));
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(6);
-  doc.setTextColor(90, 90, 90);
-  doc.text('Solo informa: no cambia el semáforo de huerto. Heridas abiertas = herida abierta + partidura (como en la lámina «Defectos en arándanos»).', 105, y + 2.5, { align: 'center', baseline: 'middle' });
 
   function pie() {
     doc.setFont('helvetica', 'normal');
@@ -315,7 +287,7 @@ export async function generatePdf(d, calc, form) {
   y = 27;
   const tw = [72, 20, 26, 26, 26, 16];
   const r4 = 4.3;
-  cell(12, y, 186, 5, 'TOLERANCIAS BULK DIRECTO DE HUERTO', { bold: true, align: 'center', size: 7.5, fill: GRIS });
+  cell(12, y, 186, 5, `TOLERANCIAS — ${FUENTE.toUpperCase()} (AMARILLO DESDE EL 80 % DEL TOPE)`, { bold: true, align: 'center', size: 7.5, fill: GRIS });
   y += 5;
   for (const [g, nombre] of [['cond', 'CONDICIÓN'], ['calid', 'CALIDAD']]) {
     const niv = NIVELES[g];
@@ -356,8 +328,8 @@ export async function generatePdf(d, calc, form) {
   doc.setFontSize(6.2);
   doc.setTextColor(90, 90, 90);
   y += resLines.length * 3.4 + 2;
-  doc.text('Equivalencias: partidura = grieta por agua; desgarro pedicelar = pedicelo desgarrado; exudación / colapsado = exudación de jugo + fruta colapsada; russet y cicatrices = russet /', 12, y, { baseline: 'middle' });
-  doc.text('cicatrices + herida abierta cicatrizada; pedicelo = frutos con pedicelo; pre-calibre = tabla de calibres; Brix = promedio de las lecturas. Filas sin dato cuentan como 0 si la tabla tiene datos.', 12, y + 3, { baseline: 'middle' });
+  doc.text('Heridas abiertas = herida abierta + partidura (la lámina de la norma las junta). Filas sin dato cuentan como 0 si la tabla tiene datos. Las filas que la Tabla 9 no tiene', 12, y, { baseline: 'middle' });
+  doc.text('(sobre madura, con pedicelo, contaminación, colapsada, helada, otros) suman al total pero no tienen tope propio; pre-calibre, pulpa oxidada y Brix se informan sin color.', 12, y + 3, { baseline: 'middle' });
 
   // Firmeza (Durofel y curva) y Brix
   let ty = y + 8;
