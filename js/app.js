@@ -8,6 +8,7 @@ import { mountPhotos, delFotosDeInforme, allFotos, putFoto, blobToDataURL, dataU
 import { icon, toast, confirmBox } from './ui.js';
 import { uid, esc, debounce, fechaHoraCL, todayISO, nowHM } from './util.js';
 import { tablaToleranciasPdf } from './tolpdf.js';
+import { leerInformeDePdf, crearInformeDesdePdf } from './pdfdata.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -105,7 +106,7 @@ function screenList(form) {
       <a class="item-main" href="#/f/${form.id}/${encodeURIComponent(r.id)}">
         <strong>${esc(form.recordTitle(r.data))}</strong>
         <span class="item-sub">${esc(form.recordSubtitle(r.data)) || '&nbsp;'}</span>
-        <span class="item-meta"><span class="chip ${r.status === 'finalizado' ? 'ok' : ''}">${r.status === 'finalizado' ? 'PDF generado' : 'Borrador'}</span> Editado ${fechaHoraCL(r.updated)}</span>
+        <span class="item-meta"><span class="chip ${r.status === 'finalizado' ? 'ok' : ''}">${r.status === 'finalizado' ? 'PDF generado' : 'Borrador'}</span>${r.importado ? '<span class="chip">Importado</span>' : ''} Editado ${fechaHoraCL(r.updated)}</span>
       </a>
       <div class="item-acts">
         <button class="icon-btn" data-dup="${esc(r.id)}" aria-label="${esc(form.dupTitle || 'Nuevo informe con el mismo productor')}" title="${esc(form.dupTitle || 'Nuevo con el mismo productor')}">${icon.copy}</button>
@@ -120,6 +121,9 @@ function screenList(form) {
     </header>
     <main class="wrap">
       <button class="btn primary big full" id="btnNew">${icon.plus} Nuevo informe</button>
+      <button class="btn ghost full btn-imp" id="btnImp">${icon.upload} Importar desde PDF</button>
+      <input type="file" id="impFile" accept="application/pdf,.pdf" hidden>
+      <p class="help center">Abre un PDF generado con esta app (p. ej. el que llegó por WhatsApp) y vuelve a crear el informe, con sus fotos, como una copia nueva.</p>
       <h2 class="list-t">Informes guardados en este teléfono</h2>
       ${items || '<p class="empty">Aún no hay informes. Toca «Nuevo informe» para empezar.</p>'}
       ${form.tolerancias ? `<button type="button" class="plain-link btn-link" id="btnTol">${icon.download} Tabla de tolerancias (PDF)</button>` : ''}
@@ -138,6 +142,33 @@ function screenList(form) {
       toast('Error al generar el PDF');
     } finally {
       btnTol.disabled = false;
+    }
+  };
+
+  const btnImp = document.getElementById('btnImp');
+  const impFile = document.getElementById('impFile');
+  btnImp.onclick = () => impFile.click();
+  impFile.onchange = async () => {
+    const file = impFile.files && impFile.files[0];
+    impFile.value = '';
+    if (!file) return;
+    btnImp.disabled = true;
+    const old = btnImp.innerHTML;
+    btnImp.innerHTML = 'Importando…';
+    try {
+      const leido = await leerInformeDePdf(file);
+      const destino = getForm(leido.payload.form);
+      if (!destino) throw new Error('Este PDF es de un formulario que esta versión de la app no tiene.');
+      const { rec, fotos, faltan } = await crearInformeDesdePdf(leido, saveRecord);
+      const otro = destino.id !== form.id ? ` (es de ${destino.title})` : '';
+      toast(`Informe importado${otro}${fotos ? `, ${fotos} foto(s)` : ''}${faltan ? `. No se pudieron recuperar ${faltan} foto(s)` : ''}`, 4000);
+      location.hash = `#/f/${destino.id}/${encodeURIComponent(rec.id)}`;
+    } catch (err) {
+      console.warn(err);
+      await confirmBox({ title: 'No se pudo importar', text: esc(err && err.message ? err.message : 'Error al leer el PDF.'), ok: 'Entendido', cancel: 'Cerrar' });
+    } finally {
+      btnImp.disabled = false;
+      btnImp.innerHTML = old;
     }
   };
 

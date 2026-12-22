@@ -28,6 +28,7 @@ js/storage.js                   localStorage
 js/photos.js                    fotos: IndexedDB, compresión (1600 px JPEG), galería, datos para el PDF
 js/signature.js, ui.js, util.js
 js/tolpdf.js                    PDF de la tabla de tolerancias vigente (botón en la lista de cada formulario)
+js/pdfdata.js                   el informe dentro del PDF y «Importar desde PDF» (v1.5.0)
 js/forms/registry.js            lista de formularios
 js/forms/cerezas/schema.js      secciones, newData, migrate (DATA_V)
 js/forms/cerezas/fields.js      filas de cada tabla (color, calibres, condición, calidad, oxidada, FirmPro)
@@ -41,6 +42,7 @@ js/forms/arandanos/             mismo esquema: schema, fields (calibres J/SJ/16 
 Tipos de campo del motor: text, date, time, number, seg, check3, heading, note, dist (cant/% sobre la muestra; `noTotal`, `totalLabel`; filas con `data-row="<k>.<id>"`), readings, counts, textarea, signature, summary, slot (lo llena el formulario), photos.
 
 ## Reglas al cambiar código
+- **El informe viaja dentro del PDF (v1.5.0, `js/pdfdata.js`)**: todo `pdf.js` nuevo debe llamar `await incrustarInforme(doc, form, d)` antes de `doc.output`, y las fotos deben seguir incrustándose como el JPEG guardado (si se recomprimieran, «Importar desde PDF» no las encontraría por tamaño). Si cambia la forma de `data`, `migrate` adapta también lo importado.
 - **Versión**: en cada cambio publicable, subir `VERSION` en `sw.js` **y** `APP_VERSION` en `js/config.js`; si no, los teléfonos siguen con la versión en caché.
 - **Archivos nuevos** → agregarlos a `ASSETS` de `sw.js`.
 - **Actualizaciones (v1.2.1)**: la app busca versiones nuevas sola (al abrir, al volver, al reconectar, cada 30 min) y, cuando la nueva toma el control, muestra «Hay una versión nueva — Actualizar»; NO recarga sola (el inspector puede estar escribiendo). «Actualizar» corre el `cleanup` de la pantalla antes de recargar. El `fetch` de `sw.js` no debe interceptar `sw.js` (la app lo lee para saber la versión publicada) y la instalación pide los archivos con `cache: 'reload'`.

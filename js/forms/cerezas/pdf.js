@@ -6,6 +6,7 @@ import { unitLabel } from '../../engine.js';
 import { COLORES, CALIBRES, CONDICION, CALIDAD, FIRMPRO } from './fields.js';
 import { evaluar, NIVELES, rangos } from './tolerancias.js';
 import { fotosParaPdf } from '../../photos.js';
+import { incrustarInforme } from '../../pdfdata.js';
 
 const AZUL = [19, 35, 91];
 const NEGRO = [0, 0, 0];
@@ -452,5 +453,7 @@ export async function generatePdf(d, calc, form) {
   ].filter(Boolean).join('_') + '.pdf';
 
   void num;
+  // El informe completo viaja dentro del PDF, para «Importar desde PDF» (v1.5.0)
+  await incrustarInforme(doc, form, d);
   return { blob: doc.output('blob'), filename: fname };
 }

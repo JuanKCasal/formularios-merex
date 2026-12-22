@@ -1,6 +1,6 @@
 /* Service worker: deja la app disponible sin conexión.
    IMPORTANTE: al publicar cambios, sube VERSION (y APP_VERSION en js/config.js). */
-const VERSION = 'v1.4.0';
+const VERSION = 'v1.5.0';
 const CACHE = 'formularios-merex-' + VERSION;
 
 const ASSETS = [
@@ -17,6 +17,7 @@ const ASSETS = [
   'js/ui.js',
   'js/photos.js',
   'js/tolpdf.js',
+  'js/pdfdata.js',
   'js/forms/registry.js',
   'js/forms/cerezas/schema.js',
   'js/forms/cerezas/fields.js',
