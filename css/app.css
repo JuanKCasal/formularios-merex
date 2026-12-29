@@ -377,5 +377,15 @@ input:focus, textarea:focus { outline: none; border-color: var(--verde); box-sha
 .ph-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ph-view .icon-btn { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 10px; color: #fff; background: rgba(255, 255, 255, .15); }
 
-/* Importar desde PDF (v1.5.0) */
-.btn-imp { margin-top: 10px; }
+/* Importar desde PDF (v1.5.0) y desde Excel (v1.6.0) */
+.btn-par { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.btn-par .btn { flex: 1 1 220px; }
+.btn-par ~ .help { margin-top: 8px; }
+.btn-par ~ .btn-link + .help { margin-top: -4px; }
+.btn-link + .help { margin: -4px 0 0 34px; }
+.modal { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.modal p:empty { display: none; }
+.imp-l { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
+.imp-l li + li { margin-top: 4px; }
+.imp-t { font-weight: 700; margin-bottom: 4px !important; }
+.imp-av { font-size: .88rem; color: var(--suave); }

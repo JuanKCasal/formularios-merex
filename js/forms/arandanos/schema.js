@@ -213,6 +213,17 @@ const form = {
     notas: ['Heridas abiertas = herida abierta + partidura (la lámina «Defectos en arándanos» de la norma las junta). Las filas que la Tabla 9 no tiene (sobre madura, con pedicelo, contaminación, colapsada, helada, otros) suman al total pero no se pintan; pre-calibre, pulpa oxidada y Brix se informan sin color. Bajo 75 % de exportable el lote se objeta.',
       'Fuente: Norma de Calidad Merex MX-MC-01 V.01, temporada 2026-2027 (enviada por Gabriel Moraga, 21-12-2026). Semáforo pedido por Gabriel: rojo sobre el tope, amarillo desde el 80 % del tope, verde bajo eso.']
   },
+
+  // Base en Excel (js/excel.js): las columnas salen del esquema; aquí va lo propio de este formulario
+  excel: {
+    prefijos: { calibre: 'Calibre', cond: 'Cond.', oxid: 'Aparte:', calid: 'Cal.', firmeza: 'Curva' },
+    noExportable: ['cond.total', 'calid.total', 'calibre.preCalibre.pct'],
+    filtros: ['productor', 'variedad', 'campo'],
+    resumenPor: ['productor', 'variedad', '_mes'],
+    dimensiones: ['cuartel', 'lote', 'inspector'],
+    paginas: ['campo', 'cuartel', '_mes'],
+    brix: 'brix.avg'
+  },
   compute,
   renderSummary,
   strip,

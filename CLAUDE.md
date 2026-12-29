@@ -11,7 +11,7 @@ Formularios web de control de calidad para **Merex** (agrícola), pensados para 
 - Idioma: todo en **español** (código comentado, textos de la app, respuestas a Juan).
 
 ## Arquitectura
-- Sitio **estático**, sin build ni dependencias: HTML + CSS + JavaScript con módulos ES. jsPDF 2.5.2 en `vendor/`.
+- Sitio **estático**, sin build ni dependencias: HTML + CSS + JavaScript con módulos ES. jsPDF 2.5.2 y fflate 0.8.4 (zip, para el Excel) en `vendor/`.
 - PWA: `sw.js` cachea todo (`ASSETS`) para uso sin señal.
 - Sin login ni servidor. Datos solo en el teléfono:
   - informes en localStorage (`fm:rec:<id>`), ajustes en `fm:settings`;
@@ -29,6 +29,8 @@ js/photos.js                    fotos: IndexedDB, compresión (1600 px JPEG), ga
 js/signature.js, ui.js, util.js
 js/tolpdf.js                    PDF de la tabla de tolerancias vigente (botón en la lista de cada formulario)
 js/pdfdata.js                   el informe dentro del PDF y «Importar desde PDF» (v1.5.0)
+js/xlsx.js                      escribir y leer .xlsx (genérico: estilos, tabla, semáforo, listas, tablas dinámicas)
+js/excel.js                     base en Excel: columnas, hojas, «Importar desde Excel» (v1.6.0)
 js/forms/registry.js            lista de formularios
 js/forms/cerezas/schema.js      secciones, newData, migrate (DATA_V)
 js/forms/cerezas/fields.js      filas de cada tabla (color, calibres, condición, calidad, oxidada, FirmPro)
@@ -43,6 +45,12 @@ Tipos de campo del motor: text, date, time, number, seg, check3, heading, note, 
 
 ## Reglas al cambiar código
 - **El informe viaja dentro del PDF (v1.5.0, `js/pdfdata.js`)**: todo `pdf.js` nuevo debe llamar `await incrustarInforme(doc, form, d)` antes de `doc.output`, y las fotos deben seguir incrustándose como el JPEG guardado (si se recomprimieran, «Importar desde PDF» no las encontraría por tamaño). Si cambia la forma de `data`, `migrate` adapta también lo importado.
+- **Base en Excel (v1.6.0, `js/excel.js`)**: una fila por informe. Las columnas salen solas de `sections`; lo propio va en `form.excel` (prefijos por tabla, `noExportable`, filtros, `equivale`). Reglas:
+  - La app reconoce las columnas **por el encabezado** (sin tildes ni mayúsculas): si se cambia el rótulo de un campo o una fila, los Excel viejos dejan de traer esa columna. Cambiar `label` = pensar en eso.
+  - Los topes para fórmulas y colores salen de `umbral(p)` de cada `tolerancias.js`; si cambia la forma de clasificar, cambiar `nivel` **y** `umbral`. Si cambia cómo se calcula el exportable, cambiar también `excel.noExportable`.
+  - Importar **actualiza por ID, crea lo que falta y nunca borra**; solo escribe los campos que cambiaron; no toca fotos ni firma. `Huella` (datos al exportar) distingue «cambió en el Excel» de «cambió en el teléfono»; si cambió en los dos, se pregunta. `canonico()` tiene que cubrir todo tipo de campo nuevo del motor.
+  - `saveRecord(rec, { updated })`: abrir o recorrer un informe NO cambia «Editado» (la importación decide con esa fecha cuál es más nuevo).
+  - Las fórmulas van como celdas (A1) y, para las filas nuevas, como fórmula de columna de la tabla: las dos salen de la misma plantilla `{id}`.
 - **Versión**: en cada cambio publicable, subir `VERSION` en `sw.js` **y** `APP_VERSION` en `js/config.js`; si no, los teléfonos siguen con la versión en caché.
 - **Archivos nuevos** → agregarlos a `ASSETS` de `sw.js`.
 - **Actualizaciones (v1.2.1)**: la app busca versiones nuevas sola (al abrir, al volver, al reconectar, cada 30 min) y, cuando la nueva toma el control, muestra «Hay una versión nueva — Actualizar»; NO recarga sola (el inspector puede estar escribiendo). «Actualizar» corre el `cleanup` de la pantalla antes de recargar. El `fetch` de `sw.js` no debe interceptar `sw.js` (la app lo lee para saber la versión publicada) y la instalación pide los archivos con `cache: 'reload'`.
@@ -58,6 +66,8 @@ Tipos de campo del motor: text, date, time, number, seg, check3, heading, note, 
 ## Probar
 - Local: `py -m http.server 8000` (en la PC Elizabeth `python` es el de Inkscape) en la carpeta y abrir http://localhost:8000 (los módulos no funcionan con file://).
 - Pruebas automáticas: Playwright (Python) con `devices['Pixel 7']` / `['iPhone 13']`, `service_workers='block'`; revisar errores de consola, descargar el PDF y mirarlo (pdftoppm). Arándanos, datos del WhatsApp de Gabriel (19-12) en %: condición 13 (C) · calidad 28 (3) · exportable 59 (desde v1.3.0 el pre-calibre sale de calidad: con 3 % de pre-calibre, calidad 25 y exportable 59, lote objetado). Cerezas, datos de ejemplo de la hoja Merex: condición 20,8 · calidad 9,4 · suma 30,2 · exportable 69,8 (con el criterio v1.0, antes de mover Pitting a condición).
+
+- Excel: validar cada parte contra `sml.xsd`, borrar los resultados guardados (`<v>`) y recalcular en LibreOffice (si no, LibreOffice confía en ellos y la comparación no prueba nada), y comparar con lo que calcula la app. Ida y vuelta: descargar e importar el mismo archivo debe dar «sin cambios».
 
 ## Publicar (PowerShell, en C:\dev\formularios-merex)
 1. Subir versiones (ver arriba).

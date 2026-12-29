@@ -76,6 +76,10 @@ export function nivel(p, v) {
   return 0;
 }
 
+/** Desde qué valor (redondeado a 1 decimal) un parámetro es rojo y amarillo: [operador, número].
+ *  Lo usa la base en Excel (js/excel.js) para sus fórmulas y colores. */
+export const umbral = (p) => ({ rojo: ['>', p.max], amarillo: p.max > 0 ? ['>=', limiteAviso(p)] : null });
+
 /** ¿La tabla `k` tiene datos con los que se pueda calcular %? (vacío = 0 en ese caso) */
 function evaluable(meta, k) {
   const m = meta.dist[k];

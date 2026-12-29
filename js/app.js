@@ -9,6 +9,7 @@ import { icon, toast, confirmBox } from './ui.js';
 import { uid, esc, debounce, fechaHoraCL, todayISO, nowHM } from './util.js';
 import { tablaToleranciasPdf } from './tolpdf.js';
 import { leerInformeDePdf, crearInformeDesdePdf } from './pdfdata.js';
+import { generarBase, planImportar, aplicarPlan } from './excel.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -121,12 +122,18 @@ function screenList(form) {
     </header>
     <main class="wrap">
       <button class="btn primary big full" id="btnNew">${icon.plus} Nuevo informe</button>
-      <button class="btn ghost full btn-imp" id="btnImp">${icon.upload} Importar desde PDF</button>
+      <div class="btn-par">
+        <button class="btn ghost" id="btnImp">${icon.upload} Importar desde PDF</button>
+        ${form.excel ? `<button class="btn ghost" id="btnXls">${icon.upload} Importar desde Excel</button>` : ''}
+      </div>
       <input type="file" id="impFile" accept="application/pdf,.pdf" hidden>
-      <p class="help center">Abre un PDF generado con esta app (p. ej. el que llegó por WhatsApp) y vuelve a crear el informe, con sus fotos, como una copia nueva.</p>
+      <input type="file" id="xlsFile" accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx" hidden>
+      <p class="help"><b>PDF:</b> vuelve a crear un informe hecho con esta app (p. ej. el que llegó por WhatsApp), con sus fotos, como una copia nueva.${form.excel ? '<br><b>Excel:</b> trae los informes de una base descargada aquí: actualiza los que ya tienes y agrega los que faltan.' : ''}</p>
       <h2 class="list-t">Informes guardados en este teléfono</h2>
       ${items || '<p class="empty">Aún no hay informes. Toca «Nuevo informe» para empezar.</p>'}
       ${form.tolerancias ? `<button type="button" class="plain-link btn-link" id="btnTol">${icon.download} Tabla de tolerancias (PDF)</button>` : ''}
+      ${form.excel ? `<button type="button" class="plain-link btn-link" id="btnBase">${icon.download} Descargar base en Excel</button>
+      <p class="help">Un archivo con todos los informes de esta lista, una fila por informe, sin fotos. Trae resumen, filtros y tablas dinámicas.</p>` : ''}
     </main>`;
 
   const btnTol = document.getElementById('btnTol');
@@ -142,6 +149,50 @@ function screenList(form) {
       toast('Error al generar el PDF');
     } finally {
       btnTol.disabled = false;
+    }
+  };
+
+  const btnBase = document.getElementById('btnBase');
+  if (btnBase) btnBase.onclick = async () => {
+    const todos = listRecords(form.id);
+    if (!todos.length) { toast('Aún no hay informes para la base'); return; }
+    if (!window.fflate) { toast('El generador de Excel no se cargó. Revisa la conexión y recarga.'); return; }
+    btnBase.disabled = true;
+    const old = btnBase.innerHTML;
+    btnBase.innerHTML = 'Generando…';
+    await new Promise((r) => setTimeout(r, 30)); // deja ver «Generando…» antes de armar el archivo
+    try {
+      const { blob, filename, n } = generarBase(form, todos);
+      download(blob, filename);
+      toast(`Base descargada: ${n} ${n === 1 ? 'informe' : 'informes'}`, 3000);
+    } catch (err) {
+      console.error(err);
+      toast('Error al generar el Excel');
+    } finally {
+      btnBase.disabled = false;
+      btnBase.innerHTML = old;
+    }
+  };
+
+  const btnXls = document.getElementById('btnXls');
+  const xlsFile = document.getElementById('xlsFile');
+  if (btnXls) btnXls.onclick = () => xlsFile.click();
+  xlsFile.onchange = async () => {
+    const file = xlsFile.files && xlsFile.files[0];
+    xlsFile.value = '';
+    if (!file) return;
+    if (!window.fflate) { toast('El lector de Excel no se cargó. Revisa la conexión y recarga.'); return; }
+    btnXls.disabled = true;
+    const old = btnXls.innerHTML;
+    btnXls.innerHTML = 'Leyendo…';
+    try {
+      await importarExcel(file, form);
+    } catch (err) {
+      console.warn(err);
+      await confirmBox({ title: 'No se pudo importar', text: esc(err && err.message ? err.message : 'Error al leer el Excel.'), ok: 'Entendido', cancel: 'Cerrar' });
+    } finally {
+      btnXls.disabled = false;
+      btnXls.innerHTML = old;
     }
   };
 
@@ -204,6 +255,37 @@ function screenList(form) {
   });
 }
 
+/** «Importar desde Excel»: primero muestra qué va a pasar y solo guarda si la persona acepta. */
+async function importarExcel(file, form) {
+  const plan = await planImportar(file, FORMS, getRecord);
+  const destino = plan.form;
+  const inf = (n) => `<b>${n}</b> ${n === 1 ? 'informe' : 'informes'}`;
+  const lineas = [];
+  if (plan.nuevos.length) lineas.push(`${inf(plan.nuevos.length)} se ${plan.nuevos.length === 1 ? 'agrega' : 'agregan'} a este teléfono.`);
+  if (plan.cambiados.length) lineas.push(`${inf(plan.cambiados.length)} se ${plan.cambiados.length === 1 ? 'actualiza' : 'actualizan'} con los datos del Excel.`);
+  if (plan.conflictos.length) lineas.push(`${inf(plan.conflictos.length)} ${plan.conflictos.length === 1 ? 'cambió' : 'cambiaron'} en el Excel y también en este teléfono (te pregunto después).`);
+  if (plan.iguales) lineas.push(`${inf(plan.iguales)} sin cambios.`);
+  if (plan.masNuevos) lineas.push(`${inf(plan.masNuevos)} ${plan.masNuevos === 1 ? 'está más nuevo' : 'están más nuevos'} en este teléfono: no se ${plan.masNuevos === 1 ? 'toca' : 'tocan'}.`);
+  const avisos = plan.avisos.slice(0, 8).map((t) => `<li>${esc(t)}</li>`).join('') + (plan.avisos.length > 8 ? `<li>…y ${plan.avisos.length - 8} avisos más.</li>` : '');
+  const extras = plan.extras.length ? `<li>Columnas que la app no usa: ${esc(plan.extras.slice(0, 6).join(', '))}${plan.extras.length > 6 ? '…' : ''}.</li>` : '';
+  const texto = `${destino.id !== form.id ? `Este Excel es de <b>${esc(destino.title)}</b>.<br>` : ''}</p><ul class="imp-l">${lineas.map((l) => `<li>${l}</li>`).join('')}</ul>${avisos || extras ? `<p class="imp-t">Avisos</p><ul class="imp-l imp-av">${avisos}${extras}</ul>` : ''}<p>`;
+  const hay = plan.nuevos.length + plan.cambiados.length + plan.conflictos.length;
+  if (!hay) {
+    await confirmBox({ title: 'No hay nada que importar', text: texto, ok: 'Entendido', cancel: 'Cerrar' });
+    return;
+  }
+  if (!(await confirmBox({ title: '¿Importar este Excel?', text: `${texto}No se borra ningún informe. Las fotos y las firmas quedan como están.`, ok: 'Importar' }))) return;
+  let conf = false;
+  if (plan.conflictos.length) {
+    const nombres = plan.conflictos.slice(0, 5).map((c) => esc(`${c.nombre} · ${destino.recordSubtitle(c.rec.data)}`)).join('<br>');
+    conf = await confirmBox({ title: '¿Cuál versión vale?', text: `Cambiaron en el Excel y en este teléfono desde que se descargó la base:<br>${nombres}${plan.conflictos.length > 5 ? `<br>…y ${plan.conflictos.length - 5} más` : ''}`, ok: 'La del Excel', cancel: 'La del teléfono' });
+  }
+  const { ok, fallos } = aplicarPlan(plan, conf, saveRecord);
+  if (location.hash === `#/f/${destino.id}`) screenList(destino); else location.hash = `#/f/${destino.id}`;
+  if (fallos) await confirmBox({ title: 'Faltó espacio en el teléfono', text: `Se guardaron ${ok} informes y ${fallos} no cupieron. Elimina informes viejos o libera espacio, y vuelve a importar el mismo Excel.`, ok: 'Entendido', cancel: 'Cerrar' });
+  else toast(ok ? `Excel importado: ${ok} ${ok === 1 ? 'informe' : 'informes'}` : 'No se cambió nada', 3500);
+}
+
 /* ---------------------------- Editor ---------------------------- */
 
 function screenEditor(form, id) {
@@ -214,7 +296,7 @@ function screenEditor(form, id) {
     return;
   }
   const d = rec.data;
-  if (form.migrate && form.migrate(d)) saveRecord(rec);
+  if (form.migrate && form.migrate(d)) saveRecord(rec, { updated: rec.updated });
   const secs = form.sections;
   let cur = Math.min(Math.max(0, rec.section || 0), secs.length - 1);
   let lastWarnings = [];
@@ -248,14 +330,17 @@ function screenEditor(form, id) {
   const stepsEl = document.getElementById('steps');
 
   const setSt = (html, cls = '') => { saveSt.innerHTML = html; saveSt.className = 'save-st ' + cls; };
+  let sucio = false; // ¿cambió un dato? Solo mirar o pasar de sección no cambia la fecha «Editado»
   const persist = debounce(() => {
     rec.section = cur;
-    const ok = saveRecord(rec);
+    const ok = saveRecord(rec, sucio ? {} : { updated: rec.updated });
+    sucio = sucio && !ok;
     if (ok) setSt(`${icon.check} Guardado`);
     else setSt(`${icon.warn} No se pudo guardar`, 'err');
   }, 400);
 
   function changed() {
+    sucio = true;
     setSt('Guardando…', 'busy');
     persist();
     recalc();

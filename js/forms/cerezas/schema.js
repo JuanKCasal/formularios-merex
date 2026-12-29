@@ -177,6 +177,27 @@ const form = {
     notas: ['Equivalencias: partidura = lateral + apical + medialuna + por agua; machucón incluye hombros; pudrición incluye pudrición seca; russet y cicatrices = russet + herida cicatrizada;',
       'frutos rojos = color rojo claro; frutos verdes = falta de color; Brix = promedio de las lecturas Dark y Light.']
   },
+
+  // Base en Excel (js/excel.js): las columnas salen del esquema; aquí va lo propio de este formulario
+  excel: {
+    prefijos: { color: 'Color', calibre: 'Calibre', cond: 'Cond.', oxid: 'Aparte:', calid: 'Cal.', firmpro: 'FirmPro' },
+    nombres: { 'brix.dark': 'Brix Dark', 'brix.light': 'Brix Light' },
+    noExportable: ['cond.total', 'calid.total'],
+    filtros: ['productor', 'variedad'],
+    resumenPor: ['productor', 'variedad', '_mes'],
+    dimensiones: ['lote', 'inspector'],
+    paginas: ['lote', '_mes'],
+    // «Grados Brix» de la tabla de tolerancias = promedio de todas las lecturas, Dark y Light
+    valores: [{
+      id: '_brix', n: 'Brix promedio (Dark y Light)', grupo: 'Firmeza y Brix',
+      v: (d, calc) => {
+        const v = [...(calc['brix.dark.vals'] || []), ...(calc['brix.light.vals'] || [])];
+        return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+      }
+    }],
+    equivale: { brix: '_brix' },
+    brix: '_brix'
+  },
   compute,
   renderSummary,
   strip,

@@ -12,6 +12,7 @@ Publicado en: https://juankcasal.github.io/formularios-merex/
 - **Los datos se guardan solo en el teléfono** (localStorage) a medida que se escribe. Los informes quedan como borradores y se retoman cuando se quiera.
 - Sin usuarios ni claves. El nombre del inspector y las listas de productores, variedades y lotes se recuerdan en el teléfono.
 - El PDF se genera en el propio teléfono con [jsPDF](https://github.com/parallax/jsPDF) (incluido en `vendor/`).
+- La base en Excel también se arma y se lee en el teléfono, con [fflate](https://github.com/101arrowz/fflate) (incluido en `vendor/`).
 - En **Ajustes y respaldo** se puede descargar un respaldo JSON de todos los informes y restaurarlo en otro equipo.
 
 > En iPhone, Safari puede borrar los datos de sitios que no se usan en 7 días. Instalar la app en la pantalla de inicio lo evita.
@@ -42,6 +43,8 @@ Secciones: Recepción (con N° de muestra) · Temperatura y envase · Calibres (
 
 En la lista de cada formulario, **«Tabla de tolerancias (PDF)»** imprime la tabla vigente con una columna «Corrección» para que Merex la revise. Los cambios se hacen en `js/forms/<id>/tolerancias.js` y se publican.
 
+**Base en Excel** (v1.6.0): en la lista de cada formulario, **«Descargar base en Excel»** genera un archivo con una fila por informe y todos sus datos (sin fotos ni firma), más un resumen con filtros, tres tablas dinámicas y el semáforo de tolerancias. **«Importar desde Excel»** lo trae de vuelta: actualiza los informes que ya están (por ID), crea los que faltan y nunca borra. Sirve para corregir en Excel y para juntar los informes de varios teléfonos.
+
 Fotos: hasta 12 por informe (cámara o galería), con comentario. Se reducen a 1600 px y se guardan en IndexedDB del teléfono; salen como anexo al final del PDF (2 por página) y se incluyen en el respaldo JSON.
 
 **Pendiente:** los valores de *Código* y *Revisión* del documento Merex se completan en `js/forms/cerezas/schema.js` (`codigo` y `revision`).
@@ -59,7 +62,9 @@ js/storage.js               guardado local
 js/photos.js                fotos (IndexedDB, compresión, galería)
 js/forms/registry.js        lista de formularios
 js/forms/cerezas/           schema.js (campos), fields.js (filas), compute.js (totales y avisos), tolerancias.js, pdf.js
+js/xlsx.js, js/excel.js      base en Excel (escribir y leer .xlsx; columnas, hojas e importación)
 vendor/jspdf.umd.min.js     generador de PDF
+vendor/fflate.umd.min.js    compresión zip para el Excel
 img/, icons/                logo e íconos
 ```
 

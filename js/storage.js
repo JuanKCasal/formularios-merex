@@ -39,8 +39,12 @@ export function getRecord(id) {
   return read(REC + id);
 }
 
-export function saveRecord(rec) {
-  rec.updated = Date.now();
+/**
+ * Guarda un informe. `updated` = última vez que cambiaron los datos (se ve en la lista y la
+ * usa la base en Excel). Con { updated } se fija esa fecha (0 / sin cambios = conservar la que tiene).
+ */
+export function saveRecord(rec, op = {}) {
+  rec.updated = op.updated !== undefined ? op.updated || rec.updated || Date.now() : Date.now();
   return write(REC + rec.id, rec);
 }
 
